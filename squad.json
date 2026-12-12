@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Ronaldo",
+    "position": "ST",
+    "rating": 97
+  },
+  {
+    "name": "Haaland",
+    "position": "ST",
+    "rating": 95
+  },
+  {
+    "name": "Salah",
+    "position": "RW",
+    "rating": 94
+  },
+  {
+    "name": "Kevin de Bruyne",
+    "position": "AMF",
+    "rating": 94
+  }
+]
