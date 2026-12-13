@@ -5,6 +5,14 @@
 </head>
 <body>
     <h1>My Squad</h1>
+    
+    <form action="/add" method="POST">
+        <input type="text" name="name" placeholder="Name" required>
+        <input type="text" name="position" placeholder="Position" required>
+        <input type="number" name="rating" placeholder="Rating (default 50)">
+        <button type="submit">Add player</button>
+    </form>
+
     <table border="1" cellpadding="8">
         <tr>
             <th>Name</th>
