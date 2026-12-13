@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Football Manager</title>
+</head>
+<body>
+    <h1>My Squad</h1>
+    <table border="1" cellpadding="8">
+        <tr>
+            <th>Name</th>
+            <th>Position</th>
+            <th>Rating</th>
+        </tr>
+        {% for player in players %}
+        <tr>
+            <td>{{ player.name }}</td>
+            <td>{{ player.position }}</td>
+            <td>{{ player.rating }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>
