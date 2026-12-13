@@ -2,18 +2,19 @@
 <html>
 <head>
     <title>Football Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
     <h1>My Squad</h1>
 
-    <form action="/add" method="POST">
+    <form action="/add" method="POST" class="add">
         <input type="text" name="name" placeholder="Name" required>
         <input type="text" name="position" placeholder="Position" required>
         <input type="number" name="rating" placeholder="Rating (default 50)">
         <button type="submit">Add player</button>
     </form>
 
-    <table border="1" cellpadding="8">
+    <table>
         <tr>
             <th>Name</th>
             <th>Position</th>
