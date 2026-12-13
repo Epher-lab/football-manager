@@ -5,7 +5,7 @@
 </head>
 <body>
     <h1>My Squad</h1>
-    
+
     <form action="/add" method="POST">
         <input type="text" name="name" placeholder="Name" required>
         <input type="text" name="position" placeholder="Position" required>
@@ -18,12 +18,21 @@
             <th>Name</th>
             <th>Position</th>
             <th>Rating</th>
+            <th>Actions</th>
         </tr>
         {% for player in players %}
         <tr>
             <td>{{ player.name }}</td>
             <td>{{ player.position }}</td>
             <td>{{ player.rating }}</td>
+            <td>
+                <form action="/train/{{ loop.index0 }}" method="POST" style="display: inline">
+                    <button type="submit">Train</button>
+                </form>
+                <form action="/remove/{{ loop.index0 }}" method="POST" style="display: inline">
+                    <button type="submit">Remove</button>
+                </form>
+            </td>
         </tr>
         {% endfor %}
     </table>

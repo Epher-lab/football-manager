@@ -27,5 +27,19 @@ def add():
     save_players(players)
     return redirect("/")
 
+@app.route("/train/<int:index>", methods=["POST"])
+def train(index):
+    players = load_players()
+    players[index]["rating"] += 1
+    save_players(players)
+    return redirect("/")
+
+@app.route("/remove/<int:index>", methods=["POST"])
+def remove(index):
+    players = load_players()
+    players.pop(index)
+    save_players(players)
+    return redirect("/")
+
 if __name__ == "__main__":
     app.run(debug=True)
