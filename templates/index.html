@@ -26,10 +26,10 @@
             <td>{{ player.position }}</td>
             <td>{{ player.rating }}</td>
             <td>
-                <form action="/train/{{ loop.index0 }}" method="POST" style="display: inline">
+                <form action="/train/{{ player.id }}" method="POST" style="display: inline">
                     <button type="submit">Train</button>
                 </form>
-                <form action="/remove/{{ loop.index0 }}" method="POST" style="display: inline">
+                <form action="/remove/{{ player.id }}" method="POST" style="display: inline">
                     <button type="submit">Remove</button>
                 </form>
             </td>
