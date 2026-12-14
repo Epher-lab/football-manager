@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>League</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <h1>League</h1>
+    <p style="text-align:center;"><a href="/" style="color:#38bdf8;">Back to squad</a></p>
+
+    {% if not season %}
+        <form action="/league/start" method="POST" style="text-align:center;">
+            <button type="submit">Start new season</button>
+        </form>
+    {% else %}
+        {% if season.matchday < 7 %}
+            <p style="text-align:center;">Matchday {{ season.matchday + 1 }} of 7</p>
+            <form action="/league/play" method="POST" style="text-align:center; margin-bottom:16px;">
+                <button type="submit">⚽ Play matchday</button>
+            </form>
+        {% else %}
+            <h2 style="text-align:center;">Season complete! Champions: {{ teams[0].name }}</h2>
+            <form action="/league/start" method="POST" style="text-align:center; margin-bottom:16px;">
+                <button type="submit">Start new season</button>
+            </form>
+        {% endif %}
+
+        <table>
+            <tr>
+                <th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th>
+                <th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th>
+            </tr>
+            {% for t in teams %}
+            {% if t.is_user %}
+            <tr style="color:#38bdf8; font-weight:bold;">
+            {% else %}
+            <tr>
+            {% endif %}
+                <td>{{ loop.index }}</td>
+                <td>{{ t.name }}</td>
+                <td>{{ t.played }}</td>
+                <td>{{ t.won }}</td>
+                <td>{{ t.drawn }}</td>
+                <td>{{ t.lost }}</td>
+                <td>{{ t.gf }}</td>
+                <td>{{ t.ga }}</td>
+                <td>{{ t.gf - t.ga }}</td>
+                <td>{{ t.points }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+
+        {% if season.last_results %}
+            <h2>Last matchday</h2>
+            {% for line in season.last_results.splitlines() %}
+                <p>{{ line }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endif %}
+</body>
+</html>

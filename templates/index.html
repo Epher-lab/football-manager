@@ -6,51 +6,69 @@
 </head>
 <body>
     <h1>My Squad</h1>
-    <p style="text-align: center;">
+
+    <p style="text-align:center;">
         {% if username %}
-            Logged in as <b>{{ username }}</b> .
-            <a href="/logout" style="color:#38bdf8;">Logout</a>
+            Logged in as <b>{{ username }}</b> ·
+            <a href="/league" style="color:#38bdf8;">League</a> ·
+            <a href="/logout" style="color:#38bdf8;">Log out</a>
         {% else %}
-            <a href="/login" style="color:#38bdf8;">Login</a>
-            <a href="/register" style="color:#38bdf8;">Create Account</a>
+            <a href="/login" style="color:#38bdf8;">Log in</a> ·
+            <a href="/register" style="color:#38bdf8;">Create account</a>
         {% endif %}
     </p>
 
-
     {% if username %}
-    <form action="/add" method="POST" class="add">
-        <input type="text" name="name" placeholder="Name" required>
-        <input type="text" name="position" placeholder="Position" required>
-        <input type="number" name="rating" placeholder="Rating (default 50)">
-        <button type="submit">Add player</button>
-    </form>
 
-    <table>
+        {% if players|length == 0 %}
+            <form action="/create-club" method="POST" style="text-align:center; margin-bottom:16px;">
+                <button type="submit">Create my club (get a starter squad)</button>
+            </form>
+        {% endif %}
+
+        <p style="text-align:center;">Record: {{ wins }}W {{ draws }}D {{ losses }}L</p>
+        <form action="/play" method="POST" style="text-align:center; margin-bottom:16px;">
+            <button type="submit">⚽ Play match</button>
+        </form>
+
+        <form action="/add" method="POST" class="add">
+            <input type="text" name="name" placeholder="Name" required>
+            <input type="text" name="position" placeholder="Position" required>
+            <input type="number" name="rating" placeholder="Rating (default 50)">
+            <button type="submit">Add player</button>
+        </form>
+
+        <table>
+            <tr>
+                <th>Name</th>
+                <th>Position</th>
+                <th>Rating</th>
+                <th>Actions</th>
+            </tr>
+            {% for player in players %}
+            <tr>
+                <td>{{ player.name }}</td>
+                <td>{{ player.position }}</td>
+                <td>{{ player.rating }}</td>
+                <td>
+                    <form action="/train/{{ player.id }}" method="POST" style="display:inline">
+                        <button type="submit">Train</button>
+                    </form>
+                    <form action="/remove/{{ player.id }}" method="POST" style="display:inline">
+                        <button type="submit">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+
+        <h2>Recent matches</h2>
+        {% for m in matches %}
+            <p>vs {{ m.opponent }}: {{ m.goals_for }} - {{ m.goals_against }}</p>
+        {% endfor %}
 
     {% else %}
-       <p style="text-align: center;">Log in or create an account to manage your squad.</p>
+        <p style="text-align:center;">Log in or create an account to build your squad.</p>
     {% endif %}
-        <tr>
-            <th>Name</th>
-            <th>Position</th>
-            <th>Rating</th>
-            <th>Actions</th>
-        </tr>
-        {% for player in players %}
-        <tr>
-            <td>{{ player.name }}</td>
-            <td>{{ player.position }}</td>
-            <td>{{ player.rating }}</td>
-            <td>
-                <form action="/train/{{ player.id }}" method="POST" style="display: inline">
-                    <button type="submit">Train</button>
-                </form>
-                <form action="/remove/{{ player.id }}" method="POST" style="display: inline">
-                    <button type="submit">Remove</button>
-                </form>
-            </td>
-        </tr>
-        {% endfor %}
-    </table>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import random
 import json
 import os
 from flask import Flask, render_template, request, redirect, session
@@ -7,6 +8,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///squad.db"
 app.secret_key = "change-this-to-any-long-random-text"
+app.secret_key = os.environ.get("SECRET_KEY", "dev-only-key")
 db = SQLAlchemy(app)
 
 class User(db.Model):
@@ -21,18 +23,57 @@ class Player(db.Model):
     rating = db.Column(db.Integer, default=50)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
 
+class Match(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    opponent = db.Column(db.String(100), nullable=False)
+    goals_for = db.Column(db.Integer, nullable=False)
+    goals_against = db.Column(db.Integer, nullable=False)
+
+class Team(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    name = db.Column(db.String(100), nullable=False)
+    strength = db.Column(db.Integer, default=75)
+    is_user =db.Column(db.Boolean, default=False)
+    played = db.Column(db.Integer, default=0)
+    won = db.Column(db.Integer, default=0)
+    drawn = db.Column(db.Integer, default=0)
+    lost = db.Column(db.Integer, default=0)
+    gf = db.Column(db.Integer, default=0)
+    ga = db.Column(db.Integer, default=0)
+    points = db.Column(db.Integer, default=0)
+
+class Season(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    matchday = db.Column(db.Integer, default=0)
+    last_results = db.Column(db.Text, default="")
+
 with app.app_context():
     db.create_all()
     
 @app.route("/")
 def home():
     user_id = session.get("user_id")
-    players = []
+    players, matches = [], []
+    wins = draws = losses = 0
     if user_id:
         players = (Player.query.filter_by(user_id=user_id)
                    .order_by(Player.rating.desc(), Player.name).all())
+        matches = (Match.query.filter_by(user_id=user_id)
+                   .order_by(Match.id.desc()).all())
+        for m in matches:
+            if m.goals_for > m.goals_against:
+                wins += 1
+            elif m.goals_for == m.goals_against:
+                draws += 1
+            else:
+                losses += 1
     return render_template("index.html", players=players,
-                           username=session.get("username"))
+                           username=session.get("username"),
+                           matches=matches [:5],
+                           wins=wins, draws=draws, losses=losses)
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -100,6 +141,155 @@ def remove(player_id):
     if player and player.user_id == session.get("user_id"):
        db.session.delete(player)
        db.session.commit()
+    return redirect("/")
+
+OPPONENTS = ["Real Madrid", "Barcelona", "Manchester City", "Manchester United", "Bayern Munich", "PSG", "Liverpool", "Inter Milan", "Arsenal", "Juventus", "Dortmund", "AC Milan", "Chelsea", "Atletico Madrid", "Tottenham Hotspur"]
+
+@app.route("/play", methods=["POST"])
+def play():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect("/login")
+
+    
+    players = (Player.query.filter_by(user_id=user_id)
+               .order_by(Player.rating.desc()).limit(11).all())
+    ratings = [p.rating for p in players] + [40] * (11 - len(players))
+    my_strength = sum(ratings) / 11
+
+    opponent = random.choice(OPPONENTS)
+    opp_strength = random.randint(70, 92)
+
+    chance_me = my_strength / (my_strength + opp_strength) * 0.4
+    chance_opp = opp_strength / (my_strength + opp_strength) * 0.4
+    goals_for = sum(random.random() < chance_me for _ in range(10))
+    goals_against = sum(random.random() < chance_opp for _ in range(10))
+
+    db.session.add(Match(user_id=user_id, opponent=opponent,
+                         goals_for=goals_for, goals_against=goals_against))
+    db.session.commit()
+    return redirect("/")
+
+AI_NAMES = ["Real Madrid", "Barcelona", "Manchester City", "Manchester United", "Bayern Munich", "PSG", "Liverpool", "Inter Milan", "Arsenal", "Juventus", "Dortmund", "AC Milan", "Chelsea", "Atletico Madrid", "Tottenham Hotspur"]
+
+def simulate(strength_a, strength_b):
+    total = strength_a + strength_b
+    chance_a = strength_a / total * 0.4
+    chance_b = strength_b / total * 0.4
+    goals_a = sum(random.random() < chance_a for _ in range(10))
+    goals_b = sum(random.random() < chance_b for _ in range(10))
+    return goals_a, goals_b
+
+def user_strength(user_id):
+    players = (Player.query.filter_by(user_id=user_id)
+               .order_by(Player.rating.desc()).limit(11).all())
+    ratings = [p.rating for p in players] + [40] * (11 - len(players))
+    return sum(ratings) / 11
+
+def record(team, goals_for, goals_against):
+    team.played += 1
+    team.gf += goals_for
+    team.ga += goals_against
+    if goals_for > goals_against:
+        team.won += 1
+        team.points += 3
+    elif goals_for == goals_against:
+        team.drawn += 1
+        team.points += 1
+    else:
+        team.lost += 1
+
+@app.route("/league")
+def league():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect("/login")
+    season = Season.query.filter_by(user_id=user_id).first()
+    teams = []
+    if season:
+        teams = (Team.query.filter_by(user_id=user_id)
+                 .order_by(Team.points.desc(),
+                           (Team.gf - Team.ga).desc(),
+                           Team.gf.desc()).all())
+    return render_template("league.html", season=season, teams=teams)
+
+@app.route("/league/start", methods=["POST"])
+def league_start():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect("/login")
+    Team.query.filter_by(user_id=user_id).delete()
+    Season.query.filter_by(user_id=user_id).delete()
+    db.session.add(Team(user_id=user_id, is_user=True,
+                        name=session["username"] + "FC"))
+    for name in AI_NAMES:
+        db.session.add(Team(user_id=user_id, name=name,
+                            strength=random.randint(70, 90)))
+    db.session.add(Season(user_id=user_id))
+    db.session.commit()
+    return redirect("/league")
+
+@app.route("/league/play", methods=["POST"])
+def league_play():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect("/login")
+    season = Season.query.filter_by(user_id=user_id).first()
+    if not season or season.matchday >= 7:
+        return redirect("/league")
+
+    teams = Team.query.filter_by(user_id=user_id).order_by(Team.id).all()
+    ids = [t.id for t in teams]
+    fixed = ids[0]
+    rest = ids[1:]
+    r = season.matchday
+    if r:
+        rest = rest[-r:] + rest[:-r]
+    pairs = [
+        (fixed, rest[0]),
+        (rest[1], rest[6]),
+        (rest[2], rest[5]),
+        (rest[3], rest[4]),
+    ]
+
+    by_id = {t.id: t for t in teams}
+    my_strength = user_strength(user_id)
+    lines = []
+    for home_id, away_id in pairs:
+        home = by_id[home_id]
+        away = by_id[away_id]
+        s_home = my_strength if home.is_user else home.strength
+        s_away = my_strength if away.is_user else away.strength
+        goals_home, goals_away = simulate(s_home, s_away)
+        record(home, goals_home, goals_away)
+        record(away, goals_away, goals_home)
+        lines.append(f"{home.name} {goals_home} - {goals_away} {away.name}")
+
+    season.matchday += 1
+    season.last_results = "\n".join(lines)
+    db.session.commit()
+    return redirect("/league")
+
+FIRST_NAMES = ["Luca", "Marco", "Diego", "Karim", "Joao", "Mateo", "Omar",
+               "Felix", "Hugo", "Ivan", "Leo", "Sami", "Tariq", "Yusuf"]
+LAST_NAMES = ["Silva", "Rossi", "Mendez", "Haddad", "Novak", "Costa",
+              "Berg", "Okafor", "Duran", "Petrov", "Santos", "Ali"]
+STARTER_POSITIONS = ["GK", "GK", "CB", "CB", "CB", "LB", "RB", "CDM",
+                     "CM", "CM", "CAM", "LW", "RW", "ST", "ST", "ST"]
+
+
+@app.route("/create-club", methods=["POST"])
+def create_club():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect("/login")
+    if Player.query.filter_by(user_id=user_id).count() == 0:
+        for position in STARTER_POSITIONS:
+            name = random.choice(FIRST_NAMES) + " " + random.choice(LAST_NAMES)
+            db.session.add(Player(name=name, position=position,
+                                  rating=random.randint(60, 78),
+                                  user_id=user_id))
+        db.session.commit()
     return redirect("/")
 
 if __name__ == "__main__":
