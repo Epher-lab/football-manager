@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Register</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <h1>Create Account</h1>
+
+    {% if error %}
+       <p style="color:#f87171; text-align:center;">{{ error }}</p>
+    {% endif %}
+
+    <form action="/register" method="POST" class="add">
+        <input type="text" name="username" placeholder="Username" required>
+        <input type="password" name="password" placeholder="Password (6+ characters)" required>
+        <button type="submit">Register</button>
+    </form>
+
+    <p style="text-align: center;"><a href="/" style="color:#38bdf8;">Back to squad</a></p>
+</body>
+</html>
