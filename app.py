@@ -1,11 +1,12 @@
 import json
 import os
-from flask import Flask, render_template, request, redirect
+from flask import Flask, render_template, request, redirect, session
 from flask_sqlalchemy import SQLAlchemy
-from werkzeug.security import generate_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///squad.db"
+app.secret_key = "change-this-to-any-long-random-text"
 db = SQLAlchemy(app)
 
 class User(db.Model):
@@ -30,7 +31,8 @@ with app.app_context():
 @app.route("/")
 def home():
     players = Player.query.order_by(Player.rating.desc(), Player.name).all()
-    return render_template("index.html", players=players)
+    return render_template("index.html", players=players,
+                           username=session.get("username"))
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -48,9 +50,27 @@ def register():
                 password_hash=generate_password_hash(password),
             ))
             db.session.commit()
-            return redirect("/")
+            return redirect("/login")
     return render_template("register.html", error=error)
-            
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    if request.method == "POST":
+        username = request.form["username"].strip()
+        password = request.form["password"]
+        user = User.query.filter_by(username=username).first()
+        if user and check_password_hash(user.password_hash, password):
+            session["user_id"] = user.id
+            session["username"] = user.username
+            return redirect("/")
+        error = "wrong username or password"
+    return render_template("login.html", error=error)
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect("/")
 
 @app.route("/add", methods=["POST"])
 def add():

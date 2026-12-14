@@ -6,7 +6,15 @@
 </head>
 <body>
     <h1>My Squad</h1>
-    <p style="text-align: center;"><a href="/register" style="color:#38bdf8;">Create Account</a></p>
+    <p style="text-align: center;">
+        {% if username %}
+            Logged in as <b>{{ username }}</b> .
+            <a href="/logout" style="color:#38bdf8;">Logout</a>
+        {% else %}
+            <a href="/login" style="color:#38bdf8;">Login</a>
+            <a href="/register" style="color:#38bdf8;">Create Account</a>
+        {% endif %}
+    </p>
 
     <form action="/add" method="POST" class="add">
         <input type="text" name="name" placeholder="Name" required>
