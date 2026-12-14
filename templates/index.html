@@ -16,6 +16,8 @@
         {% endif %}
     </p>
 
+
+    {% if username %}
     <form action="/add" method="POST" class="add">
         <input type="text" name="name" placeholder="Name" required>
         <input type="text" name="position" placeholder="Position" required>
@@ -24,6 +26,10 @@
     </form>
 
     <table>
+
+    {% else %}
+       <p style="text-align: center;">Log in or create an account to manage your squad.</p>
+    {% endif %}
         <tr>
             <th>Name</th>
             <th>Position</th>

@@ -19,18 +19,18 @@ class Player(db.Model):
     name = db.Column(db.String(100), nullable=False)
     position = db.Column(db.String(10), nullable=False)
     rating = db.Column(db.Integer, default=50)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
 
 with app.app_context():
     db.create_all()
-    if Player.query.count() == 0 and os.path.exists("squad.json"):
-        with open("squad.json", "r") as f:
-            for p in json.load(f):
-                db.session.add(Player(**p))
-        db.session.commit()
     
 @app.route("/")
 def home():
-    players = Player.query.order_by(Player.rating.desc(), Player.name).all()
+    user_id = session.get("user_id")
+    players = []
+    if user_id:
+        players = (Player.query.filter_by(user_id=user_id)
+                   .order_by(Player.rating.desc(), Player.name).all())
     return render_template("index.html", players=players,
                            username=session.get("username"))
 
@@ -74,26 +74,32 @@ def logout():
 
 @app.route("/add", methods=["POST"])
 def add():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect("/login")
     rating_text = request.form["rating"]
     rating = int(rating_text) if rating_text else 50
     db.session.add(Player(name=request.form["name"],
                           position=request.form["position"],
-                          rating=rating))
+                          rating=rating,
+                          user_id=user_id))
     db.session.commit()
     return redirect("/")
 
 @app.route("/train/<int:player_id>", methods=["POST"])
 def train(player_id):
     player = db.session.get(Player, player_id)
-    player.rating += 1
-    db.session.commit()
+    if player and player.user_id == session.get("user_id"):
+       player.rating += 1
+       db.session.commit()
     return redirect("/")
 
 @app.route("/remove/<int:player_id>", methods=["POST"])
 def remove(player_id):
     player = db.session.get(Player, player_id)
-    db.session.delete(player)
-    db.session.commit()
+    if player and player.user_id == session.get("user_id"):
+       db.session.delete(player)
+       db.session.commit()
     return redirect("/")
 
 if __name__ == "__main__":
