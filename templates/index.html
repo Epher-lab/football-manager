@@ -27,6 +27,7 @@
         {% endif %}
 
         <p style="text-align:center;">Record: {{ wins }}W {{ draws }}D {{ losses }}L</p>
+        <p style="text-align:center;">Training Points: {{ points }}</p>
         <form action="/play" method="POST" style="text-align:center; margin-bottom:16px;">
             <button type="submit">⚽ Play match</button>
         </form>
@@ -38,18 +39,25 @@
             <button type="submit">Add player</button>
         </form>
 
+      <div style="overflow-x:auto;">
         <table>
             <tr>
-                <th>Name</th>
-                <th>Position</th>
-                <th>Rating</th>
-                <th>Actions</th>
+                <th>Name</th><th>Pos</th><th>Age</th><th>OVR</th>
+                <th>PAC</th><th>SHO</th><th>PAS</th><th>DEF</th><th>PHY</th>
+                <th>Value</th><th>Actions</th>
             </tr>
             {% for player in players %}
             <tr>
                 <td>{{ player.name }}</td>
                 <td>{{ player.position }}</td>
-                <td>{{ player.rating }}</td>
+                <td>{{ player.age }}</td>
+                <td><b>{{ player.rating }}</b></td>
+                <td>{{ player.pace }}</td>
+                <td>{{ player.shooting }}</td>
+                <td>{{ player.passing }}</td>
+                <td>{{ player.defending }}</td>
+                <td>{{ player.physical }}</td>
+                <td>€{{ (player.value / 1000)|round(1) }}M</td>
                 <td>
                     <form action="/train/{{ player.id }}" method="POST" style="display:inline">
                         <button type="submit">Train</button>
@@ -61,6 +69,7 @@
             </tr>
             {% endfor %}
         </table>
+        </div>
 
         <h2>Recent matches</h2>
         {% for m in matches %}
