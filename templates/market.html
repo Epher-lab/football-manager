@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Transfer Market</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <h1>Transfer Market</h1>
+    <p style="text-align: center;">
+        <a href="/" style="color:#38bdf8;">Back to squad</a> .
+        Budget: <b>${{ (budget / 1000)|round(1) }}M</b>
+    </p>
+
+    <form action="/market/refresh" method="POST" style="text-align: center; margin-bottom: 16px;">
+        <button type="submit">Refresh market</button>
+    </form>
+
+    <div style="overflow-x:auto;">
+    <table>
+        <tr>
+            <th>Name</th><th>Pos</th><th>Age</th><th>OVR</th>
+            <th>PAC</th><th>SHO</th><th>PAS</th><th>DEF</th><th>PHY</th>
+            <th>Price</th><th></th>
+        </tr>
+        {% for p in items %}
+        <tr>
+            <td>{{ p.name }}</td>
+            <td>{{ p.position }}</td> 
+            <td>{{ p.age }}</td>
+            <td><b>{{ p.rating }}</b></td>
+            <td>{{ p.pace }}</td>
+            <td>{{ p.shooting }}</td>
+            <td>{{ p.passing }}</td>
+            <td>{{ p.defending }}</td>
+            <td>{{ p.physical }}</td>
+            <td>${{ (p.value / 1000)|round(1) }}M</td>
+            <td>
+                {% if p.value <= budget %}
+                <form action="/market/buy/{{ p.id }}" method="POST" style="display:inline">
+                    <button type="submit">Buy</button>
+                </form>
+                {% else %}
+                    Too expensive
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+    </div>
+</body>
+</html>

@@ -11,6 +11,7 @@
         {% if username %}
             Logged in as <b>{{ username }}</b> ·
             <a href="/league" style="color:#38bdf8;">League</a> ·
+            <a href="/market" style="color:#38bdf8;">Market</a> .
             <a href="/logout" style="color:#38bdf8;">Log out</a>
         {% else %}
             <a href="/login" style="color:#38bdf8;">Log in</a> ·
@@ -28,6 +29,7 @@
 
         <p style="text-align:center;">Record: {{ wins }}W {{ draws }}D {{ losses }}L</p>
         <p style="text-align:center;">Training Points: {{ points }}</p>
+        <p style="text-align: center;">Budget: ${{ (budget / 1000)|round(1) }}M</p>
         <form action="/play" method="POST" style="text-align:center; margin-bottom:16px;">
             <button type="submit">⚽ Play match</button>
         </form>
@@ -64,6 +66,9 @@
                     </form>
                     <form action="/remove/{{ player.id }}" method="POST" style="display:inline">
                         <button type="submit">Remove</button>
+                    </form>
+                    <form action="/sell/{{ player.id }}" method="POST" style="display: inline;">
+                        <button type="submit">Sell</button>
                     </form>
                 </td>
             </tr>
