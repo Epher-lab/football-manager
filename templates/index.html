@@ -78,7 +78,7 @@
 
         <h2>Recent matches</h2>
         {% for m in matches %}
-            <p>vs {{ m.opponent }}: {{ m.goals_for }} - {{ m.goals_against }}</p>
+            <p><a href="/match/{{ m.id }}" style="color:#e2e8f0;">vs {{ m.opponent }}: {{ m.goals_for }} - {{ m.goals_against }}</a></p>
         {% endfor %}
 
     {% else %}

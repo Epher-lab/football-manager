@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Match report</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <h1>{{ username }} FC {{ match.goals_for }} - {{ match.goals_against }} {{ match.opponent }}</h1>
+    <p style="text-align:center;"><a href="/" style="color:#38bdf8;">Back to squad</a></p>
+
+    {% if report %}
+        <table>
+            <tr><th></th><th>{{ username }} FC</th><th>{{ match.opponent }}</th></tr>
+            <tr><td>Goals</td><td>{{ match.goals_for }}</td><td>{{ match.goals_against }}</td></tr>
+            <tr><td>Shots</td><td>{{ report.shots_for }}</td><td>{{ report.shots_against }}</td></tr>
+            <tr><td>xG</td><td>{{ report.xg_for }}</td><td>{{ report.xg_against }}</td></tr>
+            <tr><td>Possession</td><td>{{ report.possession }}%</td><td>{{ 100 - report.possession }}%</td></tr>
+        </table>
+
+        <h2>Commentary</h2>
+        {% for line in lines %}
+            <p>{{ line }}</p>
+        {% endfor %}
+    {% else %}
+        <p style="text-align:center;">No match report for this older match.</p>
+    {% endif %}
+</body>
+</html>

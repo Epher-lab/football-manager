@@ -97,6 +97,16 @@ class MarketPlayer(db.Model):
     fitness = db.Column(db.Integer, default=100)
     morale = db.Column(db.Integer, default=70)
 
+class MatchLog(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    match_id = db.Column(db.Integer, db.ForeignKey("match.id"), nullable=False)
+    log = db.Column(db.Text, default="")
+    shots_for = db.Column(db.Integer, default=0)
+    shots_against = db.Column(db.Integer, default=0)
+    xg_for = db.Column(db.Float, default=0)
+    xg_against = db.Column(db.Float, default=0)
+    possession = db.Column(db.Integer, default=50)
 
 with app.app_context():
     db.create_all()
@@ -232,6 +242,132 @@ def generate_market(user_id):
                                     user_id=user_id, **stats))
     db.session.commit()
 
+GROUP_COUNTS = (("GK", 1), ("DEF", 4), ("MID", 3), ("ATT", 3))
+GROUP_POSITION = {"GK": "GK", "DEF": "CB", "MID": "CM", "ATT": "ST"}
+
+GOAL_LINES = [
+    "GOAL! {p} finishes it for {t}!",
+    "GOAL! {p} smashes it into the net for {t}!",
+    "GOAL! A clinical strike from {p}!",
+    "GOAL! {p} makes no mistake. {t} score!",
+]
+SAVE_LINES = [
+    "{p} shoots, but {k} makes a fine save.",
+    "{p} tests the keeper and {k} holds on.",
+    "Great stop by {k} to deny {p}.",
+]
+MISS_LINES = [
+    "{p} fires wide.",
+    "{p} blazes it over the bar.",
+    "{p}'s effort is blocked by the defence.",
+    "{p} drags the shot just past the post.",
+]
+
+
+def pick_lineup(user_id):
+    players = Player.query.filter_by(user_id=user_id).all()
+    chosen, used = [], set()
+    for group, count in GROUP_COUNTS:
+        pool = sorted([p for p in players
+                       if position_group(p.position) == group
+                       and p.id not in used],
+                      key=lambda p: p.rating, reverse=True)
+        for p in pool[:count]:
+            chosen.append(p)
+            used.add(p.id)
+    rest = sorted([p for p in players if p.id not in used],
+                  key=lambda p: p.rating, reverse=True)
+    for p in rest:
+        if len(chosen) >= 11:
+            break
+        chosen.append(p)
+    return [{"name": p.name, "group": position_group(p.position),
+             "rating": p.rating, "shooting": p.shooting,
+             "passing": p.passing, "defending": p.defending}
+            for p in chosen]
+
+
+def make_opponent(strength):
+    squad = []
+    for group, count in GROUP_COUNTS:
+        for _ in range(count):
+            stats = build_player_stats(GROUP_POSITION[group],
+                                       strength + random.randint(-5, 5),
+                                       random.randint(20, 33))
+            squad.append({
+                "name": random.choice(FIRST_NAMES) + " " + random.choice(LAST_NAMES),
+                "group": group, "rating": stats["rating"],
+                "shooting": stats["shooting"], "passing": stats["passing"],
+                "defending": stats["defending"]})
+    return squad
+
+
+def team_ratings(squad):
+    def avg(group, key):
+        vals = [p[key] for p in squad if p["group"] == group]
+        return sum(vals) / len(vals) if vals else 40
+    return {
+        "mid": avg("MID", "passing"),
+        "defence": avg("DEF", "defending") * 0.7 + avg("GK", "defending") * 0.3,
+    }
+
+
+def simulate_match(my_squad, opp_squad, my_name, opp_name):
+    squads = [my_squad, opp_squad]
+    names = [my_name, opp_name]
+    ratings = [team_ratings(my_squad), team_ratings(opp_squad)]
+    possession_me = ratings[0]["mid"] / (ratings[0]["mid"] + ratings[1]["mid"])
+    goals, shots, xg = [0, 0], [0, 0], [0.0, 0.0]
+    log = ["0' Kick-off: " + my_name + " vs " + opp_name]
+
+    for minute in range(1, 91):
+        if minute == 46:
+            log.append(f"45' Half-time: {goals[0]} - {goals[1]}")
+
+        if random.random() < 0.04:
+            side = random.randint(0, 1)
+            outfield = [p for p in squads[side] if p["group"] != "GK"]
+            if outfield:
+                carded = random.choice(outfield)
+                log.append(f"{minute}' Yellow card for {carded['name']} ({names[side]}).")
+
+        if random.random() > 0.30:
+            continue
+
+        side = 0 if random.random() < possession_me else 1
+        other = 1 - side
+        attackers = [p for p in squads[side] if p["group"] in ("ATT", "MID")]
+        if not attackers:
+            continue
+        weights = [p["shooting"] * (1.5 if p["group"] == "ATT" else 0.6)
+                   for p in attackers]
+        shooter = random.choices(attackers, weights=weights)[0]
+        keepers = [p for p in squads[other] if p["group"] == "GK"]
+        keeper = keepers[0]["name"] if keepers else "the keeper"
+
+        diff = shooter["shooting"] - ratings[other]["defence"]
+        chance = 0.10 + diff / 250 + random.uniform(-0.04, 0.06)
+        chance = max(0.03, min(0.45, chance))
+        shots[side] += 1
+        xg[side] += chance
+
+        roll = random.random()
+        if roll < chance:
+            goals[side] += 1
+            line = random.choice(GOAL_LINES).format(p=shooter["name"], t=names[side])
+            log.append(f"{minute}' {line} ({goals[0]} - {goals[1]})")
+        elif roll < chance + 0.35:
+            log.append(f"{minute}' " + random.choice(SAVE_LINES).format(
+                p=shooter["name"], k=keeper))
+        else:
+            log.append(f"{minute}' " + random.choice(MISS_LINES).format(
+                p=shooter["name"]))
+
+    log.append(f"90' Full-time: {names[0]} {goals[0]} - {goals[1]} {names[1]}")
+    return {"goals": goals, "shots": shots,
+            "xg": [round(xg[0], 2), round(xg[1], 2)],
+            "possession": round(possession_me * 100),
+            "log": "\n".join(log)}
 
 # ---------- Accounts ----------
 
@@ -374,12 +510,36 @@ def play():
     if not user_id:
         return redirect("/login")
     opponent = random.choice(OPPONENTS)
-    opp_strength = random.randint(70, 92)
-    goals_for, goals_against = simulate(user_strength(user_id), opp_strength)
-    db.session.add(Match(user_id=user_id, opponent=opponent,
-                         goals_for=goals_for, goals_against=goals_against))
+    result = simulate_match(
+        pick_lineup(user_id),
+        make_opponent(random.randint(70, 90)),
+        session["username"] + " FC", opponent)
+    match = Match(user_id=user_id, opponent=opponent,
+                  goals_for=result["goals"][0],
+                  goals_against=result["goals"][1])
+    db.session.add(match)
+    db.session.flush()
+    db.session.add(MatchLog(
+        user_id=user_id, match_id=match.id, log=result["log"],
+        shots_for=result["shots"][0], shots_against=result["shots"][1],
+        xg_for=result["xg"][0], xg_against=result["xg"][1],
+        possession=result["possession"]))
     db.session.commit()
-    return redirect("/")
+    return redirect(f"/match/{match.id}")
+
+
+@app.route("/match/<int:match_id>")
+def match_report(match_id):
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect("/login")
+    match = db.session.get(Match, match_id)
+    if not match or match.user_id != user_id:
+        return redirect("/")
+    report = MatchLog.query.filter_by(match_id=match_id).first()
+    lines = report.log.splitlines() if report else []
+    return render_template("match.html", match=match, report=report,
+                           lines=lines, username=session.get("username"))
 
 
 # ---------- League ----------
